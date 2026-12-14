@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AulaScan AI 2.0 — Архитектурное и ландшафтное проектирование</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f5f5f3;
+      --surface: #ffffff;
+      --surface-alt: #ecece8;
+      --charcoal: #1e2421;
+      --slate: #5c6661;
+      --accent: #2f5d46;
+      --accent-dark: #1f4130;
+      --accent-soft: #e6efe9;
+      --border: #d8dcd8;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--charcoal);
+      padding-bottom: 84px;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #c5cac6; border-radius: 99px; }
+
+    .cad-frame {
+      position: relative;
+      width: 100%;
+      height: 520px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #f8f8f5;
+      touch-action: none;
+    }
+
+    #cadCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #cadCanvas.dragging { cursor: grabbing; }
+
+    .photo-ba-box {
+      position: relative;
+      width: 100%;
+      height: 410px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #222624;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #photoAfterCanvas, #photoBeforeCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #pdfStage {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 794px;
+      background: #ffffff;
+      color: #1e2421;
+      padding: 36px;
+    }
+
+    @media (max-width: 768px) {
+      .cad-frame { height: 390px; }
+      .photo-ba-box { height: 310px; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#2f5d46] selection:text-white">
+
+  <!-- TOP ARCHITECTURAL HEADER -->
+  <header class="bg-white border-b border-[#d8dcd8] sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[#2f5d46] text-white flex items-center justify-center font-extrabold text-base tracking-wide shadow-sm">
+          AS
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight text-[#1e2421]">AulaScan AI 2.0</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#e6efe9] text-[#1f4130]">CAD & AI Studio</span>
+          </div>
+          <p class="text-xs text-[#5c6661]" data-i18n="brandTag">Анализ дворов, архитектура, 2D CAD-генплан и расчёт бюджета</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Language Switcher -->
+        <div class="inline-flex bg-[#ecece8] border border-[#d8dcd8] rounded-lg p-0.5">
+          <button class="lang-btn px-2.5 py-1 text-xs font-semibold rounded-md text-[#5c6661] transition" data-lang="kz" onclick="setLang('kz')">ҚАЗ</button>
+          <button class="lang-btn px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-[#1e2421] shadow-sm transition" data-lang="ru" onclick="setLang('ru')">РУС</button>
+          <button class="lang-btn px-2.5 py-1 text-xs font-semibold rounded-md text-[#5c6661] transition" data-lang="en" onclick="setLang('en')">ENG</button>
+        </div>
+
+        <span id="sessionStatus" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-[#ecece8] border border-[#d8dcd8] text-[#1e2421]">
+          Гостевой режим
+        </span>
+
+        <button id="authBtn" onclick="openAuthModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#d8dcd8] text-[#1e2421] hover:bg-[#ecece8] transition" data-i18n="authBtn">
+          Вход / Регистрация
+        </button>
+
+        <button onclick="saveCurrentProjectToHistory()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#d8dcd8] text-[#1e2421] hover:bg-[#ecece8] transition" data-i18n="saveProjBtn">
+          Сохранить проект
+        </button>
+
+        <button onclick="exportProjectPDF()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130] transition shadow-sm" data-i18n="pdfBtn">
+          Экспорт PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 mt-4">
+    <!-- Desktop Navigation Tabs -->
+    <nav class="hidden md:flex gap-1.5 overflow-x-auto bg-white border border-[#d8dcd8] rounded-xl p-1.5 mb-5 shadow-sm">
+      <button class="nav-tab px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white whitespace-nowrap transition" data-tab="analysis" onclick="switchTab('analysis')" data-i18n="tabAnalysis">1. Анализ участка</button>
+      <button class="nav-tab px-3.5 py-2 rounded-lg text-xs font-semibold text-[#5c6661] hover:bg-[#ecece8] whitespace-nowrap transition" data-tab="plan" onclick="switchTab('plan')" data-i18n="tabPlan">2. 2D CAD Генплан</button>
+      <button class="nav-tab px-3.5 py-2 rounded-lg text-xs font-semibold text-[#5c6661] hover:bg-[#ecece8] whitespace-nowrap transition" data-tab="improvements" onclick="switchTab('improvements')" data-i18n="tabImprovements">3. Архитектура и сад</button>
+      <button class="nav-tab px-3.5 py-2 rounded-lg text-xs font-semibold text-[#5c6661] hover:bg-[#ecece8] whitespace-nowrap transition" data-tab="photo" onclick="switchTab('photo')" data-i18n="tabPhoto">4. Фото и До/После</button>
+      <button class="nav-tab px-3.5 py-2 rounded-lg text-xs font-semibold text-[#5c6661] hover:bg-[#ecece8] whitespace-nowrap transition" data-tab="budget" onclick="switchTab('budget')" data-i18n="tabBudget">5. Смета и материалы</button>
+      <button class="nav-tab px-3.5 py-2 rounded-lg text-xs font-semibold text-[#5c6661] hover:bg-[#ecece8] whitespace-nowrap transition" data-tab="architect" onclick="switchTab('architect')" data-i18n="tabArchitect">6. ИИ-Архитектор</button>
+      <button class="nav-tab px-3.5 py-2 rounded-lg text-xs font-semibold text-[#5c6661] hover:bg-[#ecece8] whitespace-nowrap transition" data-tab="projects" onclick="switchTab('projects')" data-i18n="tabProjects">7. Проекты</button>
+    </nav>
+
+    <!-- ===================================================================
+         TAB 1: INTELLIGENT INDIVIDUAL COURTYARD ANALYSIS
+         =================================================================== -->
+    <section id="tab-analysis" class="panel block">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Left Column: Site & Climate Parameters -->
+        <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h2 class="text-base font-bold text-[#1e2421]" data-i18n="secSiteProps">Параметры объекта, участка и климата</h2>
+            <button onclick="runFullAnalysis(true)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#e6efe9] text-[#1f4130] hover:bg-[#d5e5db] transition" data-i18n="runAnalysisBtn">
+              Пересчитать проект
+            </button>
+          </div>
+          <p class="text-xs text-[#5c6661] mb-4" data-i18n="secSitePropsSub">Каждый параметр определяет архитектурные решения, подбор растений, зонирование CAD-плана и объёмы материалов.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblPropType">Тип объекта</label>
+              <select id="propType" onchange="runFullAnalysis(true)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]">
+                <option value="apartment_jk">Многоквартирный ЖК / Двор ОСИ</option>
+                <option value="private_house" selected>Частный дом / Коттеджный участок</option>
+                <option value="public_courtyard">Общественный сквер / Двор квартала</option>
+                <option value="commercial">Коммерческая / Учрежденческая территория</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblCityRegion">Город и климатическая зона РК</label>
+              <select id="cityRegion" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]">
+                <option value="almaty" selected>Алматы — Предгорный / Тёплое лето, умеренно-холодная зима</option>
+                <option value="astana">Астана — Резко континентальный / Морозы до -38°C, ветра</option>
+                <option value="shymkent">Шымкент — Жаркое засушливое лето, мягкая зима</option>
+                <option value="atyrau_aktau">Атырау и Актау — Засушливый степной/прибрежный, сильный ветер</option>
+                <option value="oskemen">Усть-Каменогорск и Семей — Континентальный, снежная зима</option>
+                <option value="karaganda">Караганда — Центрально-степной, резкие перепады температур</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 mb-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblWidth">Ширина (м)</label>
+              <input type="number" id="plotWidth" value="18" min="5" max="200" step="1" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblLength">Длина (м)</label>
+              <input type="number" id="plotLength" value="25" min="5" max="250" step="1" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblShape">Форма участка</label>
+              <select id="plotShape" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]">
+                <option value="rectangular" selected>Прямоугольная</option>
+                <option value="l_shaped">Г-образная</option>
+                <option value="irregular">Неправильная / Угловая</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblBudgetTier">Бюджетный сегмент</label>
+              <select id="budgetMode" onchange="syncBudgetPreset(); runFullAnalysis(false);" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]">
+                <option value="economy">Эконом (до 3,5 млн ₸)</option>
+                <option value="medium" selected>Средний (3,5 – 8,5 млн ₸)</option>
+                <option value="premium">Премиум (от 8,5 млн ₸)</option>
+                <option value="custom">Индивидуальный бюджет</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblBudgetAmount">Целевой бюджет (₸)</label>
+              <input type="number" id="budgetAmount" value="6500000" min="500000" max="150000000" step="100000" onchange="document.getElementById('budgetMode').value='custom'; runFullAnalysis(false);" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblCondition">Текущее состояние территории</label>
+            <select id="siteCondition" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]">
+              <option value="unimproved">Неблагоустроенный участок / открытый грунт</option>
+              <option value="aging_mixed" selected>Есть постройки, но изношено мощение и мало зелени</option>
+              <option value="overgrown">Заросшая территория с хаотичными дорожками</option>
+              <option value="hardscape_heavy">Преобладает асфальт/бетон, не хватает тени и озеленения</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Right Column: Existing Features & Preferences -->
+        <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm">
+          <h2 class="text-base font-bold text-[#1e2421] mb-1" data-i18n="secExistingPrefs">Существующие объекты и пожелания</h2>
+          <p class="text-xs text-[#5c6661] mb-4" data-i18n="secExistingPrefsSub">Отметьте, что уже есть на участке, какие улучшения нужны и какие элементы нужно сохранить.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblArchStyle">Архитектурный стиль</label>
+              <select id="archStyle" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]">
+                <option value="modern" selected>Современный (лаконичные формы, дерево и металл)</option>
+                <option value="classic">Классический / Традиционный</option>
+                <option value="minimalism">Минимализм (монохром, строгая геометрия)</option>
+                <option value="eco_natural">Эко / Природный (натуральный камень, лиственница)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblLandStyle">Ландшафтный стиль</label>
+              <select id="landStyle" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]">
+                <option value="structured_modern" selected>Структурный современный (газон, акцентные деревья)</option>
+                <option value="naturalistic">Природный / Луговой и многолетники</option>
+                <option value="formal_garden">Регулярный / Симметричные аллеи</option>
+                <option value="low_maintenance">Малоуходный / Гравийные сады и засухоустойчивые виды</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1.5" data-i18n="lblExisting">Существующие элементы на участке</label>
+            <div class="flex flex-wrap gap-1.5" id="existingChips">
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="main_building" onclick="toggleChip(this)">Главный дом / Здание</button>
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="garage" onclick="toggleChip(this)">Гараж</button>
+              <button type="button" class="chip px-3 py-1 rounded-full text-xs font-semibold bg-[#ecece8] text-[#1e2421] border border-[#d8dcd8]" data-val="parking" onclick="toggleChip(this)">Парковка</button>
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="terrace" onclick="toggleChip(this)">Старая терраса / Веранда</button>
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="trees" onclick="toggleChip(this)">Существующие деревья</button>
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="paths" onclick="toggleChip(this)">Пешеходные дорожки</button>
+              <button type="button" class="chip px-3 py-1 rounded-full text-xs font-semibold bg-[#ecece8] text-[#1e2421] border border-[#d8dcd8]" data-val="recreation" onclick="toggleChip(this)">Детская / Зона отдыха</button>
+              <button type="button" class="chip px-3 py-1 rounded-full text-xs font-semibold bg-[#ecece8] text-[#1e2421] border border-[#d8dcd8]" data-val="fence" onclick="toggleChip(this)">Забор по периметру</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1.5" data-i18n="lblDesired">Желаемые улучшения</label>
+            <div class="flex flex-wrap gap-1.5" id="desiredChips">
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="garage_renovation" onclick="toggleChip(this)">Реновация гаража и фасада</button>
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="terrace_pergola" onclick="toggleChip(this)">Терраса и пергола</button>
+              <button type="button" class="chip px-3 py-1 rounded-full text-xs font-semibold bg-[#ecece8] text-[#1e2421] border border-[#d8dcd8]" data-val="gazebo_canopy" onclick="toggleChip(this)">Беседка / Навес</button>
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="paving_paths" onclick="toggleChip(this)">Мощение и дорожки</button>
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="planting" onclick="toggleChip(this)">Озеленение и посадки</button>
+              <button type="button" class="chip active px-3 py-1 rounded-full text-xs font-semibold bg-[#2f5d46] text-white border border-[#2f5d46]" data-val="lighting" onclick="toggleChip(this)">Уличное освещение</button>
+              <button type="button" class="chip px-3 py-1 rounded-full text-xs font-semibold bg-[#ecece8] text-[#1e2421] border border-[#d8dcd8]" data-val="fencing_gates" onclick="toggleChip(this)">Забор и въездные ворота</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblKeep">Оставить без изменений</label>
+              <input type="text" id="keepElements" value="Несущие стены дома, взрослые деревья по периметру" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1" data-i18n="lblReconstruct">Можно обновить / реконструировать</label>
+              <input type="text" id="reconstructElements" value="Настил старой террасы, фасад и ворота гаража, дорожки" onchange="runFullAnalysis(false)" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagnostic Strategy Summary -->
+      <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm mt-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-base font-bold text-[#1e2421]" data-i18n="secDiagTitle">Индивидуальная диагностика и архитектурная стратегия</h3>
+          <button onclick="switchTab('plan')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130] transition" data-i18n="openPlanBtn">
+            Открыть 2D CAD Генплан →
+          </button>
+        </div>
+        <div id="diagnosticBody" class="text-sm text-[#1e2421] space-y-1.5"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 2: PROFESSIONAL ORTHOGRAPHIC 2D CAD MASTER PLAN
+         =================================================================== -->
+    <section id="tab-plan" class="panel hidden">
+      <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-[#1e2421]" data-i18n="cadTitle">Ортогональный 2D CAD Генплан участка</h2>
+            <p class="text-xs text-[#5c6661]">Профессиональная чертёжная проекция: сплошной контур — существующие объекты, пунктирный — проектируемые улучшения.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportCadPNG()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#ecece8] transition">Экспорт PNG</button>
+            <button onclick="exportProjectPDF()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130] transition">Экспорт PDF</button>
+          </div>
+        </div>
+
+        <!-- CAD Interactive Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-[#ecece8] border border-[#d8dcd8] rounded-xl mb-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold text-[#1e2421] mr-1">Добавить:</span>
+            <button onclick="addPlanObject('building', 'Здание (сущ.)', true)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">+ Здание</button>
+            <button onclick="addPlanObject('garage', 'Гараж', true)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">+ Гараж</button>
+            <button onclick="addPlanObject('terrace', 'Терраса (проект)', false)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">+ Терраса</button>
+            <button onclick="addPlanObject('pergola', 'Пергола / Беседка', false)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">+ Пергола</button>
+            <button onclick="addPlanObject('parking', 'Парковка', false)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">+ Парковка</button>
+            <button onclick="addPlanObject('tree_canopy', 'Крона дерева', false)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">+ Дерево</button>
+            <button onclick="addPlanObject('planting_bed', 'Цветник / Посадки', false)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">+ Цветник</button>
+            <button onclick="addPlanObject('recreation', 'Зона отдыха', false)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">+ Зона отдыха</button>
+            <button onclick="deleteSelectedPlanObject()" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#e4b9ba] text-[#9e2a2b] hover:bg-[#fdf2f2]">Удалить выбранный</button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="adjustZoom(1.15)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">Масштаб +</button>
+            <button onclick="adjustZoom(0.87)" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">Масштаб −</button>
+            <button onclick="resetCadView()" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#d8dcd8] hover:bg-[#f5f5f3]">Сброс вида</button>
+          </div>
+        </div>
+
+        <div class="cad-frame">
+          <canvas id="cadCanvas"></canvas>
+        </div>
+
+        <div class="flex flex-wrap justify-between gap-2 text-xs text-[#5c6661] mt-2">
+          <span>Перетаскивайте объекты мышью или пальцем • Тяните пустое поле для панорамирования • Колесо мыши / кнопки для масштаба</span>
+          <span class="italic">Концептуальные пропорции CAD при отсутствии точной геодезической съёмки.</span>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap gap-4 p-3 bg-[#ecece8] rounded-xl mt-3 text-xs font-medium">
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-sm bg-[#e8ebe7] border-2 border-[#1e2421] inline-block"></span> Существующее строение (сплошная)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-sm bg-[#dce8e1] border-2 border-dashed border-[#2f5d46] inline-block"></span> Проектируемое улучшение (пунктир)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-sm bg-[#c59b6d] inline-block"></span> Террасный настил</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-sm bg-[#dce9d8] border border-[#b5c7b0] inline-block"></span> Газон / Зелёная зона</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#3f6f52] inline-block"></span> Крона деревьев и кустарников</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-sm bg-[#d6cfc2] inline-block"></span> Мощение / Парковка</span>
+        </div>
+
+        <!-- Site Element Schedule -->
+        <div class="mt-5">
+          <h3 class="text-sm font-bold text-[#1e2421] mb-2">Экспликация элементов генплана (Site Element Schedule)</h3>
+          <div class="overflow-x-auto border border-[#d8dcd8] rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#ecece8] text-[#1e2421] border-b border-[#d8dcd8]">
+                  <th class="p-2.5 font-bold">Код</th>
+                  <th class="p-2.5 font-bold">Элемент / Зона</th>
+                  <th class="p-2.5 font-bold">Статус</th>
+                  <th class="p-2.5 font-bold">Ориентир. площадь</th>
+                  <th class="p-2.5 font-bold">Функциональное назначение</th>
+                </tr>
+              </thead>
+              <tbody id="cadScheduleBody" class="divide-y divide-[#d8dcd8]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 3: ARCHITECTURAL & LANDSCAPE IMPROVEMENTS
+         =================================================================== -->
+    <section id="tab-improvements" class="panel hidden">
+      <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm">
+        <h2 class="text-base font-bold text-[#1e2421] mb-1" data-i18n="impTitle">Архитектурные и ландшафтные рекомендации</h2>
+        <p class="text-xs text-[#5c6661] mb-4" data-i18n="impSub">Индивидуальные решения под ваш тип объекта, существующие постройки, климат, стиль и бюджет — без небезопасного сноса несущих конструкций.</p>
+        <div id="recommendationsList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 4: PHOTO ANALYSIS & BEFORE/AFTER CONCEPT
+         =================================================================== -->
+    <section id="tab-photo" class="panel hidden">
+      <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm">
+        <h2 class="text-base font-bold text-[#1e2421] mb-1" data-i18n="photoTitle">Анализ фотографии двора и концепция «До / После»</h2>
+        <p class="text-xs text-[#5c6661] mb-4" data-i18n="photoSub">Загрузите фото вашего двора или постройки. Система сохраняет геометрию исходного снимка и накладывает концепцию благоустройства на интерактивной шторке.</p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1">Загрузить фотографию двора (JPG / PNG / WEBP)</label>
+            <input type="file" id="courtyardPhotoInput" accept="image/*" onchange="handlePhotoUpload(event)" class="w-full px-3 py-1.5 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-xs" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5c6661] mb-1">Фокусная зона концепции</label>
+            <select id="photoFocusZone" onchange="renderPhotoBeforeAfter()" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] bg-[#fcfcfb] text-sm">
+              <option value="terrace_yard">Терраса, мощение и садовый периметр</option>
+              <option value="garage_facade">Фасад гаража, ворота и въездная группа</option>
+              <option value="parking_canopy">Парковка, навес и зелёный буфер</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="photo-ba-box" id="photoBaBox">
+          <canvas id="photoAfterCanvas"></canvas>
+          <canvas id="photoBeforeCanvas"></canvas>
+          <span class="absolute top-3 left-3 px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#1e2421]/80 text-white z-10">ДО (ИСХОДНЫЙ ВИД)</span>
+          <span class="absolute top-3 right-3 px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#1f4130]/90 text-white z-10">ПОСЛЕ (КОНЦЕПЦИЯ)</span>
+          <div id="photoBaLine" class="absolute top-0 bottom-0 left-1/2 w-0.5 bg-white shadow-md z-20 pointer-events-none"></div>
+          <div id="photoBaKnob" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#2f5d46] text-white border-2 border-white flex items-center justify-center font-bold text-xs shadow-lg z-30 cursor-ew-resize">⇄</div>
+        </div>
+
+        <div id="photoAnalysisReport" class="mt-3 p-3 rounded-xl bg-[#e6efe9] border border-[#bfd3c6] text-xs text-[#1f4130]">
+          Фотография ещё не загружена — отображается структурная концепция на основе параметров вашего участка.
+        </div>
+        <div class="mt-2 p-3 rounded-xl bg-[#fdf4e7] border border-[#e6c695] text-xs text-[#9a5b13]">
+          <strong>Примечание по Image-to-Image:</strong> В браузерном режиме на исходное фото накладывается архитектурно-ландшафтная разметка с сохранением пропорций строений. Для генерации фотореалистичного рендера поверх фото требуется подключение серверного API генерации изображений.
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 5: DIMENSION-BASED BUDGET & MATERIAL CALCULATOR
+         =================================================================== -->
+    <section id="tab-budget" class="panel hidden">
+      <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm">
+        <h2 class="text-base font-bold text-[#1e2421] mb-1" data-i18n="budTitle">Калькулятор материалов и бюджета по размерам участка</h2>
+        <p class="text-xs text-[#5c6661] mb-4" data-i18n="budSub">Объёмы рассчитываются от площади участка, выбранных зон, климата и бюджетного сегмента.</p>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <div class="p-3.5 rounded-xl bg-[#ecece8] border border-[#d8dcd8]">
+            <div class="text-[11px] font-semibold text-[#5c6661]">Целевой бюджет</div>
+            <div id="kpiBudget" class="text-lg font-extrabold text-[#1e2421] mt-0.5">—</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-[#ecece8] border border-[#d8dcd8]">
+            <div class="text-[11px] font-semibold text-[#5c6661]">Расчётная смета</div>
+            <div id="kpiEstTotal" class="text-lg font-extrabold text-[#1e2421] mt-0.5">—</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-[#ecece8] border border-[#d8dcd8]">
+            <div class="text-[11px] font-semibold text-[#5c6661]">Резерв / Отклонение</div>
+            <div id="kpiVariance" class="text-lg font-extrabold text-[#1f4130] mt-0.5">—</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-[#ecece8] border border-[#d8dcd8]">
+            <div class="text-[11px] font-semibold text-[#5c6661]">Площадь участка</div>
+            <div id="kpiPlotArea" class="text-lg font-extrabold text-[#1e2421] mt-0.5">—</div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-[#d8dcd8] rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#ecece8] text-[#1e2421] border-b border-[#d8dcd8]">
+                <th class="p-2.5 font-bold">Раздел</th>
+                <th class="p-2.5 font-bold">Спецификация материалов и работ</th>
+                <th class="p-2.5 font-bold">Ориентир. объём</th>
+                <th class="p-2.5 font-bold">Оценка стоимости (₸)</th>
+                <th class="p-2.5 font-bold">Статус цены</th>
+              </tr>
+            </thead>
+            <tbody id="budgetTableBody" class="divide-y divide-[#d8dcd8]"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-3 p-3 rounded-xl bg-[#fdf4e7] border border-[#e6c695] text-xs text-[#9a5b13]">
+          <strong>Важно о расценках:</strong> Указанные суммы являются <em>ориентировочными сметными оценками</em> для планирования бюджета, а не фиксированными прайсами поставщиков. Итоговая стоимость уточняется после замера участка и выбора поставщиков.
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 6: CONTEXT-AWARE CONVERSATIONAL AI ARCHITECT
+         =================================================================== -->
+    <section id="tab-architect" class="panel hidden">
+      <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h2 class="text-base font-bold text-[#1e2421]" data-i18n="chatTitle">ИИ-Архитектор (контекстный диалог с изменением проекта)</h2>
+          <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#e6efe9] text-[#1f4130]">Синхронизирован с 2D CAD и сметой</span>
+        </div>
+        <p class="text-xs text-[#5c6661] mb-3" data-i18n="chatSub">Задавайте уточняющие вопросы: попросите уменьшить число деревьев, заменить перголу на закрытую беседку или адаптировать проект под другой бюджет.</p>
+
+        <div id="chatLog" class="h-80 overflow-y-auto border border-[#d8dcd8] rounded-xl p-3.5 bg-[#fcfcfb] flex flex-col gap-2.5 mb-3"></div>
+
+        <div class="flex flex-wrap gap-1.5 mb-3">
+          <button onclick="sendArchitectPrompt('Мне не нравится текущее озеленение: хочу меньше деревьев и больше открытого пространства для отдыха.')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#ecece8] hover:bg-[#dfe2de] text-[#1e2421] transition">
+            Меньше деревьев, больше открытого пространства
+          </button>
+          <button onclick="sendArchitectPrompt('Можно ли заменить открытую перголу на закрытую беседку?')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#ecece8] hover:bg-[#dfe2de] text-[#1e2421] transition">
+            Заменить перголу на закрытую беседку
+          </button>
+          <button onclick="sendArchitectPrompt('Адаптируй проект и материалы под бюджет 4,000,000 тенге.')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#ecece8] hover:bg-[#dfe2de] text-[#1e2421] transition">
+            Адаптировать под бюджет 4 млн ₸
+          </button>
+        </div>
+
+        <div class="flex gap-2">
+          <input type="text" id="chatInput" placeholder="Напишите вопрос архитектору по вашему проекту..." onkeydown="if(event.key==='Enter') sendArchitectPrompt()" class="flex-1 px-3.5 py-2 rounded-xl border border-[#d8dcd8] bg-[#fcfcfb] text-sm focus:outline-none focus:border-[#2f5d46]" />
+          <button onclick="sendArchitectPrompt()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130] transition">
+            Отправить
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 7: SAVED PROJECTS & HISTORY
+         =================================================================== -->
+    <section id="tab-projects" class="panel hidden">
+      <div class="bg-white border border-[#d8dcd8] rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h2 class="text-base font-bold text-[#1e2421]" data-i18n="projTitle">Сохранённые проекты и история</h2>
+          <button onclick="saveCurrentProjectToHistory()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130] transition">
+            Сохранить текущую версию
+          </button>
+        </div>
+        <p class="text-xs text-[#5c6661] mb-4" data-i18n="projSub">Каждый проект сохраняет параметры участка, расстановку на 2D CAD-генплане, смету и историю диалога с ИИ-Архитектором.</p>
+        <div id="projectsList" class="space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#d8dcd8] px-1 py-1.5 flex justify-around z-50">
+    <button class="bnav-btn flex flex-col items-center px-2 py-1 rounded-lg text-[10px] font-semibold bg-[#e6efe9] text-[#1f4130]" data-tab="analysis" onclick="switchTab('analysis')">
+      <span>📐</span><span>Участок</span>
+    </button>
+    <button class="bnav-btn flex flex-col items-center px-2 py-1 rounded-lg text-[10px] font-semibold text-[#5c6661]" data-tab="plan" onclick="switchTab('plan')">
+      <span>🗺</span><span>2D CAD</span>
+    </button>
+    <button class="bnav-btn flex flex-col items-center px-2 py-1 rounded-lg text-[10px] font-semibold text-[#5c6661]" data-tab="improvements" onclick="switchTab('improvements')">
+      <span>🏛</span><span>Решения</span>
+    </button>
+    <button class="bnav-btn flex flex-col items-center px-2 py-1 rounded-lg text-[10px] font-semibold text-[#5c6661]" data-tab="photo" onclick="switchTab('photo')">
+      <span>📷</span><span>До/После</span>
+    </button>
+    <button class="bnav-btn flex flex-col items-center px-2 py-1 rounded-lg text-[10px] font-semibold text-[#5c6661]" data-tab="budget" onclick="switchTab('budget')">
+      <span>💰</span><span>Смета</span>
+    </button>
+    <button class="bnav-btn flex flex-col items-center px-2 py-1 rounded-lg text-[10px] font-semibold text-[#5c6661]" data-tab="architect" onclick="switchTab('architect')">
+      <span>💬</span><span>Чат</span>
+    </button>
+  </nav>
+
+  <!-- ===================================================================
+       AUTHENTICATION & EMAIL VERIFICATION MODAL (6-DIGIT CODE + 5 MIN TTL + SHA-256)
+       =================================================================== -->
+  <div id="authModal" class="fixed inset-0 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="bg-white border border-[#d8dcd8] rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-[#1e2421]">Аккаунт и подтверждение Email</h3>
+        <button onclick="closeAuthModal()" class="text-[#5c6661] hover:text-[#1e2421] text-lg font-bold">✕</button>
+      </div>
+
+      <!-- View 1: Sign In -->
+      <div id="authViewLogin">
+        <div class="mb-3">
+          <label class="block text-[11px] font-bold uppercase text-[#5c6661] mb-1">Email</label>
+          <input type="email" id="loginEmail" placeholder="name@example.com" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] text-sm" />
+        </div>
+        <div class="mb-3">
+          <label class="block text-[11px] font-bold uppercase text-[#5c6661] mb-1">Пароль</label>
+          <input type="password" id="loginPassword" placeholder="Введите пароль" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] text-sm" />
+        </div>
+        <div id="authErrorLogin" class="text-xs text-[#9e2a2b] mb-2"></div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="handleLogin()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130]">Войти</button>
+          <button onclick="showAuthStep('register')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#ecece8] text-[#1e2421] hover:bg-[#dfe2de]">Регистрация (код на Email)</button>
+        </div>
+      </div>
+
+      <!-- View 2: Register -->
+      <div id="authViewRegister" class="hidden">
+        <div class="mb-2.5">
+          <label class="block text-[11px] font-bold uppercase text-[#5c6661] mb-1">Ваше имя</label>
+          <input type="text" id="regName" placeholder="Например: Асылтас" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] text-sm" />
+        </div>
+        <div class="mb-2.5">
+          <label class="block text-[11px] font-bold uppercase text-[#5c6661] mb-1">Email</label>
+          <input type="email" id="regEmail" placeholder="name@example.com" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] text-sm" />
+        </div>
+        <div class="mb-3">
+          <label class="block text-[11px] font-bold uppercase text-[#5c6661] mb-1">Пароль (минимум 6 символов)</label>
+          <input type="password" id="regPassword" placeholder="Придумайте пароль" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] text-sm" />
+        </div>
+        <div id="authErrorReg" class="text-xs text-[#9e2a2b] mb-2"></div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="requestVerificationCode(false)" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130]">Отправить 6-значный код</button>
+          <button onclick="showAuthStep('login')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#ecece8] text-[#1e2421]">Назад ко входу</button>
+        </div>
+      </div>
+
+      <!-- View 3: Verify 6-digit Code -->
+      <div id="authViewVerify" class="hidden">
+        <div id="verifyStatusBanner" class="p-2.5 rounded-lg bg-[#e6efe9] border border-[#bfd3c6] text-xs text-[#1f4130] mb-3"></div>
+        <div class="mb-2">
+          <label class="block text-[11px] font-bold uppercase text-[#5c6661] mb-1">6-значный код подтверждения (срок 5 минут)</label>
+          <input type="text" id="verifyCodeInput" maxlength="6" placeholder="000000" class="w-full px-3 py-2 rounded-lg border border-[#d8dcd8] text-center text-lg font-extrabold tracking-widest" />
+        </div>
+        <div id="verifyTimerText" class="text-xs text-[#5c6661] mb-2"></div>
+        <div id="authErrorVerify" class="text-xs text-[#9e2a2b] mb-2"></div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="confirmVerificationCode()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130]">Подтвердить и активировать</button>
+          <button onclick="requestVerificationCode(true)" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#ecece8] text-[#1e2421]">Отправить код повторно</button>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-[#d8dcd8] flex items-center justify-between text-xs text-[#5c6661]">
+        <span>Просмотр и расчёт доступны без входа</span>
+        <button onclick="closeAuthModal()" class="font-semibold text-[#2f5d46] hover:underline">Продолжить как гость</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offscreen PDF Export Staging -->
+  <div id="pdfStage"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CRYPTOGRAPHIC AUTH & 6-DIGIT EMAIL VERIFICATION (5-MIN EXPIRATION)
+    // =========================================================================
+    const CODE_TTL_MS = 5 * 60 * 1000;
+    const STORAGE_KEYS = {
+      USERS: "aulascan_v2_users",
+      SESSION: "aulascan_v2_session",
+      PENDING_VERIF: "aulascan_v2_pending_verif",
+      PROJECTS: "aulascan_v2_projects"
+    };
+
+    async function sha256Hex(str) {
+      const buf = new TextEncoder().encode(str);
+      const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function randomHex(bytes = 16) {
+      const arr = new Uint8Array(bytes);
+      crypto.getRandomValues(arr);
+      return Array.from(arr).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function loadUsers() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || "[]"); }
+      catch { return []; }
+    }
+    function saveUsers(users) { localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users)); }
+    function getSession() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION) || "null"); }
+      catch { return null; }
+    }
+    function setSession(sess) {
+      if (sess) localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(sess));
+      else localStorage.removeItem(STORAGE_KEYS.SESSION);
+      renderAuthHeader();
+    }
+
+    function renderAuthHeader() {
+      const sess = getSession();
+      const pill = document.getElementById("sessionStatus");
+      const btn = document.getElementById("authBtn");
+      if (sess && sess.email) {
+        pill.textContent = sess.verified ? `${sess.name} (${sess.email})` : `${sess.email} [Не подтверждён]`;
+        btn.textContent = "Выйти";
+        btn.onclick = () => { setSession(null); renderProjectsList(); };
+      } else {
+        pill.textContent = STRINGS[currentLang].guestLabel;
+        btn.textContent = STRINGS[currentLang].authBtn;
+        btn.onclick = openAuthModal;
+      }
+    }
+
+    function openAuthModal() {
+      showAuthStep("login");
+      const modal = document.getElementById("authModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeAuthModal() {
+      const modal = document.getElementById("authModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function showAuthStep(step) {
+      document.getElementById("authViewLogin").classList.toggle("hidden", step !== "login");
+      document.getElementById("authViewRegister").classList.toggle("hidden", step !== "register");
+      document.getElementById("authViewVerify").classList.toggle("hidden", step !== "verify");
+    }
+
+    async function dispatchVerificationEmail(email, code) {
+      const resendKey = (localStorage.getItem("aulascan_resend_key") || "").trim();
+      if (resendKey) {
+        try {
+          const resp = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${resendKey}`
+            },
+            body: JSON.stringify({
+              from: "AulaScan AI <onboarding@resend.dev>",
+              to: [email],
+              subject: "AulaScan AI 2.0 — Код подтверждения",
+              html: `<p>Ваш 6-значный код подтверждения: <strong>${code}</strong>. Срок действия — 5 минут.</p>`
+            })
+          });
+          if (resp.ok) return { delivered: true, provider: "Resend API" };
+          const errData = await resp.json().catch(() => ({}));
+          return { delivered: false, reason: errData.message || `Resend HTTP ${resp.status}` };
+        } catch {
+          return { delivered: false, reason: "Ограничение CORS при прямом вызове Resend из браузера" };
+        }
+      }
+      return {
+        delivered: false,
+        reason: "API-ключ Resend не задан в браузере (для продакшена рекомендуется серверный прокси)"
+      };
+    }
+
+    let timerInterval = null;
+    function startVerifyTimer(expiresAt) {
+      if (timerInterval) clearInterval(timerInterval);
+      const tick = () => {
+        const rem = expiresAt - Date.now();
+        const el = document.getElementById("verifyTimerText");
+        if (!el) return;
+        if (rem <= 0) {
+          el.textContent = "Срок действия кода истёк. Нажмите «Отправить код повторно».";
+          clearInterval(timerInterval);
+        } else {
+          const m = Math.floor(rem / 60000);
+          const s = Math.floor((rem % 60000) / 1000);
+          el.textContent = `Код действителен: ${m}:${String(s).padStart(2, "0")}`;
+        }
+      };
+      tick();
+      timerInterval = setInterval(tick, 1000);
+    }
+
+    async function requestVerificationCode(isResend) {
+      const errEl = isResend ? document.getElementById("authErrorVerify") : document.getElementById("authErrorReg");
+      errEl.textContent = "";
+
+      let pending = null;
+      try { pending = JSON.parse(localStorage.getItem(STORAGE_KEYS.PENDING_VERIF) || "null"); } catch {}
+
+      let name, email, password;
+      if (isResend && pending) {
+        name = pending.name;
+        email = pending.email;
+      } else {
+        name = (document.getElementById("regName").value || "").trim();
+        email = (document.getElementById("regEmail").value || "").trim().toLowerCase();
+        password = document.getElementById("regPassword").value || "";
+        if (!name) { errEl.textContent = "Введите ваше имя."; return; }
+        if (!email || !email.includes("@") || !email.includes(".")) { errEl.textContent = "Введите корректный Email."; return; }
+        if (password.length < 6) { errEl.textContent = "Пароль должен содержать минимум 6 символов."; return; }
+      }
+
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const codeSalt = randomHex(8);
+      const codeHash = await sha256Hex(`${codeSalt}:${code}`);
+      const expiresAt = Date.now() + CODE_TTL_MS;
+
+      let passwordHash = pending && pending.email === email ? pending.passwordHash : null;
+      let passwordSalt = pending && pending.email === email ? pending.passwordSalt : null;
+      if (password) {
+        passwordSalt = randomHex(16);
+        passwordHash = await sha256Hex(`${passwordSalt}:${password}`);
+      }
+
+      localStorage.setItem(STORAGE_KEYS.PENDING_VERIF, JSON.stringify({
+        name, email, passwordSalt, passwordHash, codeSalt, codeHash, expiresAt
+      }));
+
+      const delivery = await dispatchVerificationEmail(email, code);
+      showAuthStep("verify");
+
+      const banner = document.getElementById("verifyStatusBanner");
+      if (delivery.delivered) {
+        banner.innerHTML = `Код подтверждения отправлен на <strong>${email}</strong> через ${delivery.provider}. Срок действия — 5 минут.`;
+      } else {
+        banner.innerHTML = `Статус отправки для <strong>${email}</strong>: <em>${delivery.reason}</em>.<br>` +
+          `Тестовый 6-значный код (без подключённого SMTP/Resend): <strong>${code}</strong> (действует 5 мин).`;
+      }
+      startVerifyTimer(expiresAt);
+    }
+
+    async function confirmVerificationCode() {
+      const errEl = document.getElementById("authErrorVerify");
+      errEl.textContent = "";
+      const entered = (document.getElementById("verifyCodeInput").value || "").trim();
+      if (!/^\d{6}$/.test(entered)) {
+        errEl.textContent = "Введите 6-значный цифровой код.";
+        return;
+      }
+
+      let pending = null;
+      try { pending = JSON.parse(localStorage.getItem(STORAGE_KEYS.PENDING_VERIF) || "null"); } catch {}
+      if (!pending) {
+        errEl.textContent = "Запрос на подтверждение не найден. Запросите код заново.";
+        return;
+      }
+      if (Date.now() > pending.expiresAt) {
+        errEl.textContent = "Срок действия кода (5 минут) истёк. Нажмите «Отправить код повторно».";
+        return;
+      }
+
+      const enteredHash = await sha256Hex(`${pending.codeSalt}:${entered}`);
+      if (enteredHash !== pending.codeHash) {
+        errEl.textContent = "Неверный код подтверждения.";
+        return;
+      }
+
+      const users = loadUsers();
+      const idx = users.findIndex(u => u.email === pending.email);
+      const userObj = {
+        name: pending.name,
+        email: pending.email,
+        passwordSalt: pending.passwordSalt,
+        passwordHash: pending.passwordHash,
+        verified: true,
+        createdAt: new Date().toISOString()
+      };
+      if (idx >= 0) users[idx] = userObj;
+      else users.push(userObj);
+      saveUsers(users);
+      localStorage.removeItem(STORAGE_KEYS.PENDING_VERIF);
+
+      setSession({ name: userObj.name, email: userObj.email, verified: true });
+      closeAuthModal();
+      renderProjectsList();
+    }
+
+    async function handleLogin() {
+      const errEl = document.getElementById("authErrorLogin");
+      errEl.textContent = "";
+      const email = (document.getElementById("loginEmail").value || "").trim().toLowerCase();
+      const pass = document.getElementById("loginPassword").value || "";
+      if (!email || !pass) { errEl.textContent = "Введите Email и пароль."; return; }
+
+      const user = loadUsers().find(u => u.email === email);
+      if (!user) { errEl.textContent = "Аккаунт не найден. Зарегистрируйтесь и подтвердите Email."; return; }
+      if (!user.verified) { errEl.textContent = "Email аккаунта ещё не подтверждён."; return; }
+
+      const hash = await sha256Hex(`${user.passwordSalt}:${pass}`);
+      if (hash !== user.passwordHash) { errEl.textContent = "Неверный пароль."; return; }
+
+      setSession({ name: user.name, email: user.email, verified: true });
+      closeAuthModal();
+      renderProjectsList();
+    }
+
+    // =========================================================================
+    // 2. CLIMATE PROFILES, SITE PARAMETERS & ANALYSIS ENGINE
+    // =========================================================================
+    const CITY_PROFILES = {
+      almaty: {
+        name: "Алматы",
+        zone: "Предгорный / Тёплое лето, умеренно-холодная зима",
+        minTemp: -24, maxTemp: 36,
+        windNote: "Горно-долинная циркуляция воздуха и предгорные ливневые стоки",
+        plants: ["Туя Смарагд (Thuja)", "Клён остролистный / Платан", "Спирея японская", "Овсяница сизая", "Можжевельник казацкий"],
+        irrigationNeed: "Средне-высокая (зональный капельный полив летом)"
+      },
+      astana: {
+        name: "Астана",
+        zone: "Резко континентальный / Сильные морозы и ветра",
+        minTemp: -38, maxTemp: 34,
+        windNote: "Высокая ветровая нагрузка и снегоперенос (снеговая нагрузка 240 кг/м²)",
+        plants: ["Ель сибирская (Picea obovata)", "Сосна обыкновенная", "Дёрен белый", "Карагана древовидная", "Мятлик луговой"],
+        irrigationNeed: "Умеренный летний полив + ветрозащитные живые изгороди"
+      },
+      shymkent: {
+        name: "Шымкент",
+        zone: "Жаркое засушливое лето / Мягкая зима",
+        minTemp: -15, maxTemp: 42,
+        windNote: "Высокая солнечная инсоляция и перегрев мощения летом",
+        plants: ["Платан / Ясень теневой", "Лаванда узколистная", "Можжевельник скальный", "Засухоустойчивый газон"],
+        irrigationNeed: "Высокая (теневые перголы + обязательный капельный полив)"
+      },
+      atyrau_aktau: {
+        name: "Атырау и Актау",
+        zone: "Засушливый / Засоление почв / Сильные ветра",
+        minTemp: -25, maxTemp: 41,
+        windNote: "Постоянные ветра, пыль и дефицит пресной влаги",
+        plants: ["Тамарикс", "Лох серебристый", "Можжевельник скальный", "Декоративные злаки и гравийная отсыпка"],
+        irrigationNeed: "Высокая (подпочвенный капельный полив + ветрозащитные экраны)"
+      },
+      oskemen: {
+        name: "Усть-Каменогорск и Семей",
+        zone: "Континентальный / Холодная зима и глубокий снег",
+        minTemp: -36, maxTemp: 35,
+        windNote: "Значительный снежный покров и циклы замораживания-оттаивания",
+        plants: ["Лиственница сибирская", "Кедр сибирский", "Пузыреплодник калинолистный", "Барбарис Тунберга"],
+        irrigationNeed: "Умеренный сезонный полив + ливневый дренаж"
+      },
+      karaganda: {
+        name: "Караганда",
+        zone: "Центрально-степной / Резкие перепады температур",
+        minTemp: -35, maxTemp: 36,
+        windNote: "Степные ветра и весенние талые воды",
+        plants: ["Сосна обыкновенная", "Кизильник блестящий", "Сирень венгерская", "Овсяница красная"],
+        irrigationNeed: "Умеренный полив + дренажные лотки по периметру мощения"
+      }
+    };
+
+    function syncBudgetPreset() {
+      const mode = document.getElementById("budgetMode").value;
+      const inp = document.getElementById("budgetAmount");
+      if (mode === "economy") inp.value = 2800000;
+      else if (mode === "medium") inp.value = 6500000;
+      else if (mode === "premium") inp.value = 14500000;
+    }
+
+    function toggleChip(el) {
+      const isActive = el.classList.contains("active");
+      if (isActive) {
+        el.classList.remove("active", "bg-[#2f5d46]", "text-white", "border-[#2f5d46]");
+        el.classList.add("bg-[#ecece8]", "text-[#1e2421]", "border-[#d8dcd8]");
+      } else {
+        el.classList.add("active", "bg-[#2f5d46]", "text-white", "border-[#2f5d46]");
+        el.classList.remove("bg-[#ecece8]", "text-[#1e2421]", "border-[#d8dcd8]");
+      }
+      runFullAnalysis(true);
+    }
+
+    function getActiveChipValues(containerId) {
+      return Array.from(document.querySelectorAll(`#${containerId} .chip.active`)).map(c => c.dataset.val);
+    }
+
+    function collectSiteInputs() {
+      const w = Math.max(5, Number(document.getElementById("plotWidth").value) || 18);
+      const l = Math.max(5, Number(document.getElementById("plotLength").value) || 25);
+      const budget = Math.max(500000, Number(document.getElementById("budgetAmount").value) || 6500000);
+      const mode = budget < 3500000 ? "economy" : budget <= 8500000 ? "medium" : "premium";
+
+      return {
+        propType: document.getElementById("propType").value,
+        cityKey: document.getElementById("cityRegion").value,
+        city: CITY_PROFILES[document.getElementById("cityRegion").value],
+        width: w,
+        length: l,
+        area: w * l,
+        shape: document.getElementById("plotShape").value,
+        budget,
+        budgetMode: mode,
+        condition: document.getElementById("siteCondition").value,
+        archStyle: document.getElementById("archStyle").value,
+        landStyle: document.getElementById("landStyle").value,
+        existing: getActiveChipValues("existingChips"),
+        desired: getActiveChipValues("desiredChips"),
+        keepText: document.getElementById("keepElements").value.trim(),
+        reconstructText: document.getElementById("reconstructElements").value.trim()
+      };
+    }
+
+    // =========================================================================
+    // 3. ORTHOGRAPHIC 2D CAD MASTER PLAN (CANVAS + ZOOM/PAN + DRAG + SCHEDULE)
+    // =========================================================================
+    let planObjects = [];
+    let selectedPlanId = null;
+    let planZoom = 1;
+    let planPan = { x: 0, y: 0 };
+    let isPanning = false;
+    let draggingObjId = null;
+    let pointerStart = { x: 0, y: 0 };
+    let objStartPos = { x: 0, y: 0 };
+
+    function buildInitialPlanFromInputs(inp) {
+      const objs = [];
+      let seq = 1;
+      const add = (type, label, existing, x, y, w, h, role) => {
+        objs.push({ id: `E-${String(seq++).padStart(2, "0")}`, type, label, existing, x, y, w, h, role });
+      };
+
+      if (inp.propType === "apartment_jk") {
+        add("building", "Жилой корпус ЖК", true, 0.22, 0.22, 0.30, 0.20, "Пятно многоквартирного дома");
+        add("parking", "Парковка жителей", inp.existing.includes("parking"), 0.74, 0.22, 0.28, 0.22, "Организованные машиноместа");
+        add("recreation", "Детская и зона отдыха", false, 0.50, 0.62, 0.32, 0.24, "Игровая площадка и навесы");
+        add("planting_bed", "Буферное озеленение", false, 0.18, 0.74, 0.24, 0.18, "Защита от ветра и шума");
+      } else if (inp.propType === "public_courtyard") {
+        add("recreation", "Центральная площадь", false, 0.50, 0.48, 0.34, 0.28, "Общественная зона отдыха");
+        add("tree_canopy", "Теневая роща", false, 0.22, 0.26, 0.20, 0.20, "Крупномерные деревья");
+        add("planting_bed", "Миксбордеры", false, 0.78, 0.72, 0.24, 0.18, "Многолетние цветники");
+      } else if (inp.propType === "commercial") {
+        add("building", "Основное здание", true, 0.28, 0.25, 0.36, 0.22, "Коммерческий / общественный корпус");
+        add("parking", "Гостевая парковка", inp.existing.includes("parking"), 0.74, 0.30, 0.30, 0.26, "Разметка и проезды");
+        add("planting_bed", "Входной зелёный пояс", false, 0.30, 0.74, 0.38, 0.16, "Парадное озеленение");
+      } else {
+        add("building", "Жилой дом", true, 0.28, 0.26, 0.32, 0.24, "Основное жилое строение");
+        if (inp.existing.includes("garage") || inp.desired.includes("garage_renovation")) {
+          add("garage", "Гараж", inp.existing.includes("garage"), 0.72, 0.24, 0.22, 0.22, "Хранение авто и обновлённый фасад");
+        }
+        if (inp.existing.includes("terrace") || inp.desired.includes("terrace_pergola")) {
+          add("terrace", "Терраса", inp.existing.includes("terrace"), 0.28, 0.64, 0.26, 0.18, "Зона отдыха и настил");
+        }
+        if (inp.desired.includes("gazebo_canopy")) {
+          add("pergola", inp.budgetMode === "economy" ? "Теневой навес" : "Пергола / Беседка", false, 0.68, 0.66, 0.20, 0.18, "Крытая зона отдыха");
+        }
+        if (inp.desired.includes("planting") || inp.existing.includes("trees")) {
+          add("tree_canopy", "Деревья периметра", inp.existing.includes("trees"), 0.84, 0.46, 0.16, 0.22, "Климатоустойчивые деревья");
+          add("planting_bed", "Цветники и газон", false, 0.55, 0.80, 0.26, 0.15, "Ландшафтные посадки");
+        }
+      }
+
+      planObjects = objs;
+      selectedPlanId = objs[0] ? objs[0].id : null;
+    }
+
+    function addPlanObject(type, label, existing) {
+      const idx = planObjects.length + 1;
+      const id = `E-${String(idx).padStart(2, "0")}`;
+      planObjects.push({
+        id, type, label,
+        existing: Boolean(existing),
+        x: 0.48 + (Math.random() * 0.12 - 0.06),
+        y: 0.48 + (Math.random() * 0.12 - 0.06),
+        w: type === "tree_canopy" ? 0.14 : 0.20,
+        h: type === "tree_canopy" ? 0.14 : 0.16,
+        role: existing ? "Существующий элемент" : "Проектируемое улучшение"
+      });
+      selectedPlanId = id;
+      drawCadPlan();
+    }
+
+    function deleteSelectedPlanObject() {
+      if (!selectedPlanId) return;
+      planObjects = planObjects.filter(o => o.id !== selectedPlanId);
+      selectedPlanId = planObjects[0] ? planObjects[0].id : null;
+      drawCadPlan();
+    }
+
+    function adjustZoom(factor) {
+      planZoom = Math.max(0.6, Math.min(2.5, planZoom * factor));
+      drawCadPlan();
+    }
+
+    function resetCadView() {
+      planZoom = 1;
+      planPan = { x: 0, y: 0 };
+      drawCadPlan();
+    }
+
+    function drawCadPlan() {
+      const canvas = document.getElementById("cadCanvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(300, rect.width * dpr);
+      canvas.height = Math.max(260, rect.height * dpr);
+
+      const ctx = canvas.getContext("2d");
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const inp = collectSiteInputs();
+
+      // CAD sheet background & subtle grid
+      ctx.fillStyle = "#f8f8f5";
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(30, 36, 33, 0.05)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y < H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+      const pad = 46;
+      const baseW = W - pad * 2;
+      const baseH = H - pad * 2;
+
+      ctx.translate(W / 2 + planPan.x, H / 2 + planPan.y);
+      ctx.scale(planZoom, planZoom);
+      ctx.translate(-W / 2, -H / 2);
+
+      // Parcel turf / gravel base
+      ctx.fillStyle = inp.landStyle === "low_maintenance" ? "#e5e2d5" : "#dce9d8";
+      ctx.fillRect(pad, pad, baseW, baseH);
+
+      // Pedestrian path network
+      if (planObjects.length > 1) {
+        const anchor = planObjects[0];
+        const ax = pad + anchor.x * baseW;
+        const ay = pad + anchor.y * baseH;
+        planObjects.slice(1).forEach(o => {
+          const ox = pad + o.x * baseW;
+          const oy = pad + o.y * baseH;
+          ctx.strokeStyle = "#bfb8aa";
+          ctx.lineWidth = inp.propType === "apartment_jk" ? 14 : 10;
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ox, oy); ctx.stroke();
+
+          ctx.strokeStyle = "#dfd9cd";
+          ctx.lineWidth = inp.propType === "apartment_jk" ? 10 : 6;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ox, oy); ctx.stroke();
+        });
+      }
+
+      // Draw each site element
+      planObjects.forEach(o => {
+        const ow = o.w * baseW;
+        const oh = o.h * baseH;
+        const ox = pad + o.x * baseW - ow / 2;
+        const oy = pad + o.y * baseH - oh / 2;
+
+        if (o.type === "tree_canopy") {
+          const cx = pad + o.x * baseW;
+          const cy = pad + o.y * baseH;
+          const r = Math.min(ow, oh) * 0.48;
+          ctx.fillStyle = "rgba(30, 36, 33, 0.14)";
+          ctx.beginPath(); ctx.arc(cx + 3, cy + 3, r, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = "#3f6f52";
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = o.existing ? "#1e2421" : "#2f5d46";
+          ctx.lineWidth = 1.5;
+          if (!o.existing) ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          if (o.type === "terrace") ctx.fillStyle = "#c59b6d";
+          else if (o.type === "parking") ctx.fillStyle = "#cbc6bc";
+          else if (o.type === "planting_bed") ctx.fillStyle = "#8ab386";
+          else if (o.type === "recreation") ctx.fillStyle = "#d9c5a0";
+          else ctx.fillStyle = o.existing ? "#e8ebe7" : "#dce8e1";
+
+          ctx.fillRect(ox, oy, ow, oh);
+
+          // Architectural roof ridge detail
+          if (o.type === "building" || o.type === "garage") {
+            ctx.strokeStyle = "rgba(30, 36, 33, 0.35)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(ox, oy); ctx.lineTo(ox + ow * 0.2, oy + oh * 0.5); ctx.lineTo(ox, oy + oh);
+            ctx.moveTo(ox + ow, oy); ctx.lineTo(ox + ow * 0.8, oy + oh * 0.5); ctx.lineTo(ox + ow, oy + oh);
+            ctx.moveTo(ox + ow * 0.2, oy + oh * 0.5); ctx.lineTo(ox + ow * 0.8, oy + oh * 0.5);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = o.id === selectedPlanId ? "#b83a2d" : (o.existing ? "#1e2421" : "#2f5d46");
+          ctx.lineWidth = o.id === selectedPlanId ? 2.5 : 1.8;
+          if (!o.existing) ctx.setLineDash([5, 4]);
+          ctx.strokeRect(ox, oy, ow, oh);
+          ctx.setLineDash([]);
+        }
+
+        const cx = pad + o.x * baseW;
+        const cy = pad + o.y * baseH;
+        ctx.fillStyle = "#1e2421";
+        ctx.font = "600 11px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${o.id}: ${o.label}`, cx, cy);
+      });
+
+      // Parcel boundary & dimensions
+      ctx.strokeStyle = "#1e2421";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad, pad, baseW, baseH);
+
+      ctx.fillStyle = "#1e2421";
+      ctx.font = "700 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${inp.width} м (Ширина / Фасад)`, pad + baseW / 2, pad - 14);
+      ctx.fillText(`${inp.length} м (Глубина участка)`, pad + baseW / 2, pad + baseH + 16);
+
+      // North Arrow
+      const nx = W - pad - 18;
+      const ny = pad + 20;
+      ctx.fillStyle = "#1e2421";
+      ctx.beginPath();
+      ctx.moveTo(nx, ny - 12); ctx.lineTo(nx - 6, ny + 6); ctx.lineTo(nx, ny + 2); ctx.lineTo(nx + 6, ny + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = "700 10px Inter, sans-serif";
+      ctx.fillText("N", nx, ny + 16);
+
+      // Graphic Scale Bar
+      const sx = pad + 8;
+      const sy = H - pad - 12;
+      ctx.fillStyle = "#1e2421";
+      ctx.fillRect(sx, sy, 36, 4);
+      ctx.fillStyle = "#888";
+      ctx.fillRect(sx + 36, sy, 36, 4);
+      ctx.fillStyle = "#1e2421";
+      ctx.textAlign = "left";
+      ctx.fillText("0м        5м        10м (ориентир.)", sx, sy - 4);
+
+      ctx.restore();
+      renderCadSchedule(inp);
+    }
+
+    function renderCadSchedule(inp) {
+      const tbody = document.getElementById("cadScheduleBody");
+      if (!tbody) return;
+      tbody.innerHTML = planObjects.map(o => {
+        const approxArea = Math.max(4, Math.round(o.w * o.h * inp.area));
+        return `
+          <tr class="hover:bg-[#f5f5f3]">
+            <td class="p-2.5 font-bold">${o.id}</td>
+            <td class="p-2.5">${o.label}</td>
+            <td class="p-2.5">
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${o.existing ? 'bg-[#ecece8] text-[#1e2421]' : 'bg-[#e6efe9] text-[#1f4130]'}">
+                ${o.existing ? "Существующий" : "Проектируемый"}
+              </span>
+            </td>
+            <td class="p-2.5">~${approxArea} м²</td>
+            <td class="p-2.5 text-[#5c6661]">${o.role}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function setupCadInteractions() {
+      const canvas = document.getElementById("cadCanvas");
+      const getCanvasPt = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: cx - rect.left, y: cy - rect.top, W: rect.width, H: rect.height };
+      };
+
+      const toWorldNorm = (px, py, W, H) => {
+        const pad = 46;
+        const baseW = W - pad * 2;
+        const baseH = H - pad * 2;
+        const ux = ((px - (W / 2 + planPan.x)) / planZoom + W / 2 - pad) / baseW;
+        const uy = ((py - (H / 2 + planPan.y)) / planZoom + H / 2 - pad) / baseH;
+        return { ux, uy };
+      };
+
+      const onDown = (e) => {
+        const { x, y, W, H } = getCanvasPt(e);
+        const { ux, uy } = toWorldNorm(x, y, W, H);
+        for (let i = planObjects.length - 1; i >= 0; i--) {
+          const o = planObjects[i];
+          if (Math.abs(ux - o.x) <= o.w / 2 && Math.abs(uy - o.y) <= o.h / 2) {
+            selectedPlanId = o.id;
+            draggingObjId = o.id;
+            pointerStart = { x, y };
+            objStartPos = { x: o.x, y: o.y };
+            drawCadPlan();
+            return;
+          }
+        }
+        isPanning = true;
+        canvas.classList.add("dragging");
+        pointerStart = { x: x - planPan.x, y: y - planPan.y };
+      };
+
+      const onMove = (e) => {
+        if (!draggingObjId && !isPanning) return;
+        const { x, y, W, H } = getCanvasPt(e);
+        const pad = 46;
+        const baseW = W - pad * 2;
+        const baseH = H - pad * 2;
+
+        if (draggingObjId) {
+          e.preventDefault();
+          const o = planObjects.find(item => item.id === draggingObjId);
+          if (!o) return;
+          const dxNorm = ((x - pointerStart.x) / planZoom) / baseW;
+          const dyNorm = ((y - pointerStart.y) / planZoom) / baseH;
+          o.x = Math.max(o.w / 2, Math.min(1 - o.w / 2, objStartPos.x + dxNorm));
+          o.y = Math.max(o.h / 2, Math.min(1 - o.h / 2, objStartPos.y + dyNorm));
+          drawCadPlan();
+        } else if (isPanning) {
+          planPan.x = x - pointerStart.x;
+          planPan.y = y - pointerStart.y;
+          drawCadPlan();
+        }
+      };
+
+      const onUp = () => {
+        draggingObjId = null;
+        isPanning = false;
+        canvas.classList.remove("dragging");
+      };
+
+      canvas.addEventListener("mousedown", onDown);
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+      canvas.addEventListener("touchstart", onDown, { passive: false });
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onUp);
+      canvas.addEventListener("wheel", e => {
+        e.preventDefault();
+        adjustZoom(e.deltaY < 0 ? 1.08 : 0.92);
+      }, { passive: false });
+    }
+
+    function exportCadPNG() {
+      drawCadPlan();
+      const link = document.createElement("a");
+      link.download = "AulaScanAI_2D_MasterPlan.png";
+      link.href = document.getElementById("cadCanvas").toDataURL("image/png");
+      link.click();
+    }
+
+    // =========================================================================
+    // 4. RECOMMENDATIONS & DIMENSION-BASED BUDGET CALCULATOR
+    // =========================================================================
+    let lastRecommendations = [];
+    let lastBudgetItems = [];
+
+    function runFullAnalysis(rebuildCad = false) {
+      const inp = collectSiteInputs();
+      if (rebuildCad) buildInitialPlanFromInputs(inp);
+
+      document.getElementById("kpiPlotArea").textContent = `${inp.area} м² (${inp.width}×${inp.length} м)`;
+      document.getElementById("kpiBudget").textContent = `${inp.budget.toLocaleString("ru-RU")} ₸`;
+
+      const propLabels = {
+        apartment_jk: "Многоквартирный ЖК / ОСИ",
+        private_house: "Частный дом / Коттедж",
+        public_courtyard: "Общественный двор / Сквер",
+        commercial: "Коммерческая / Учрежденческая территория"
+      };
+
+      const strategyText = inp.budgetMode === "economy"
+        ? "Бюджетный сегмент «Эконом»: фокус на функциональном выравнивании, гравийно-плиточном мощении и засухоустойчивом озеленении без дорогостоящих конструкций."
+        : inp.budgetMode === "medium"
+          ? "Бюджетный сегмент «Средний»: сбалансированное сочетание архитектурного обновления фасадов/террасы, перголы, вибропрессованной брусчатки и климатоустойчивых деревьев."
+          : "Бюджетный сегмент «Премиум»: архитектурная облицовка термодеревом/металлом, биоклиматическая пергола или крытая беседка, многоуровневое озеленение с автополивом и контурный LED-свет.";
+
+      document.getElementById("diagnosticBody").innerHTML = `
+        <p><strong>Профиль объекта:</strong> ${propLabels[inp.propType]} в г. <strong>${inp.city.name}</strong> (${inp.city.zone}, ${inp.city.minTemp}°C…+${inp.city.maxTemp}°C), площадь ~<strong>${inp.area} м²</strong>.</p>
+        <p><strong>Архитектурно-ландшафтная стратегия:</strong> ${strategyText}</p>
+        <p><strong>Климат и ассортимент растений:</strong> ${inp.city.windNote}. Рекомендуемые виды: <em>${inp.city.plants.join(", ")}</em>. Сохраняемые элементы: <em>${inp.keepText || "Не указаны"}</em>.</p>
+      `;
+
+      const recs = [];
+      const budgetItems = [];
+
+      if (inp.desired.includes("garage_renovation") || inp.existing.includes("garage")) {
+        const gArea = inp.propType === "apartment_jk" ? 60 : 28;
+        const cost = inp.budgetMode === "economy" ? 650000 : inp.budgetMode === "medium" ? 1650000 : 3200000;
+        recs.push({
+          cat: "Архитектура • Гараж и фасад",
+          title: inp.budgetMode === "economy"
+            ? "Обновление фасада гаража и обслуживание ворот"
+            : inp.archStyle === "modern"
+              ? "Вентилируемый фасад с планкеном лиственницы и секционные ворота"
+              : "Реставрация штукатурки, архитектурный декор и утеплённые ворота",
+          why: `Защищает существующую кладку от перепадов температур (${inp.city.minTemp}°C/+${inp.city.maxTemp}°C) и объединяет гараж с архитектурой главного дома.`,
+          cost,
+          materials: inp.budgetMode === "economy"
+            ? "Минеральная грунтовка, фасадная силиконовая краска, фурнитура ворот"
+            : "Планкен из сибирской лиственницы / фиброцементные панели, утеплённые секционные ворота, уплотнители EPDM",
+          qty: `~${gArea} м² фасада и проёма`,
+          install: "Проверка перемычек и несущих стен перед монтажом подсистемы; обязательный вентзазор без демонтажа несущих конструкций.",
+          alt: inp.budgetMode === "premium" ? "Замена термодерева на металлические ламели снизит бюджет на ~25%." : "Установка автоматического привода ворот при расширении сметы."
+        });
+        budgetItems.push({ cat: "Гараж и фасад", spec: recs[recs.length - 1].title, qty: `~${gArea} м²`, cost, basis: "Ориентировочная оценка" });
+      }
+
+      if (inp.desired.includes("terrace_pergola") || inp.desired.includes("gazebo_canopy")) {
+        const tArea = inp.propType === "apartment_jk" ? 36 : Math.max(14, Math.round(inp.area * 0.06));
+        const isGazebo = inp.desired.includes("gazebo_canopy") && inp.budgetMode !== "economy";
+        const cost = inp.budgetMode === "economy" ? 580000 : inp.budgetMode === "medium" ? 1450000 : 2950000;
+        recs.push({
+          cat: "Архитектура • Терраса, пергола и беседка",
+          title: isGazebo
+            ? "Закрытая / полузакрытая беседка с панорамным остеклением и настилом"
+            : inp.budgetMode === "economy"
+              ? "Деревянный настил из сосны и теневой парус / козырёк"
+              : "Терраса из лиственницы/ДПК с архитектурной перголой и зоной отдыха",
+          why: `Формирует комфортную зону отдыха на открытом воздухе с учётом ветрового и солнечного режима г. ${inp.city.name}.`,
+          cost,
+          materials: inp.budgetMode === "economy"
+            ? "Импрегнированная сосна, стальные опоры, UV-теневой тент"
+            : "Террасная доска (лиственница или ДПК), металлокаркас RAL 7016, уличная мебель",
+          qty: `~${tArea} м² настила и конструкции`,
+          install: "Опора стоек на свайный или бетонный фундамент ниже глубины промерзания; уклон настила для отвода воды.",
+          alt: "В ограниченном бюджете перголу можно заменить лёгким пристенным навесом."
+        });
+        budgetItems.push({ cat: "Терраса / Пергола", spec: recs[recs.length - 1].title, qty: `~${tArea} м²`, cost, basis: "Ориентировочная оценка" });
+      }
+
+      if (inp.desired.includes("paving_paths") || inp.existing.includes("paths")) {
+        const pathArea = Math.round(inp.area * (inp.propType === "apartment_jk" ? 0.24 : 0.16));
+        const cost = inp.budgetMode === "economy" ? 520000 : inp.budgetMode === "medium" ? 1320000 : 2400000;
+        recs.push({
+          cat: "Благоустройство • Дорожки и мощение",
+          title: inp.landStyle === "low_maintenance"
+            ? "Стабилизированные гравийные дорожки с металлическим бордюром"
+            : "Вибропрессованная брусчатка и пошаговые плиты",
+          why: "Устраняет грязь и перепады высот, чётко разделяя пешеходные маршруты, парковку и зелёные зоны.",
+          cost,
+          materials: inp.landStyle === "low_maintenance"
+            ? "Гранитный отсев/гравий (5–20 мм), геотекстиль, садовый бордюр"
+            : "Тротуарная плитка (60–80 мм), щебёночно-песчаное основание, поребрик",
+          qty: `~${pathArea} м² покрытия`,
+          install: "Послойное виброуплотнение основания и организация уклона 1,5–2% для стока дождевых и талых вод.",
+          alt: "Комбинация пошаговых плит и отсыпки гравием в сегменте «Эконом»."
+        });
+        budgetItems.push({ cat: "Мощение и дорожки", spec: recs[recs.length - 1].title, qty: `~${pathArea} м²`, cost, basis: "Ориентировочная оценка" });
+      }
+
+      if (inp.desired.includes("planting") || inp.existing.includes("trees")) {
+        const greenArea = Math.round(inp.area * (inp.landStyle === "low_maintenance" ? 0.22 : 0.36));
+        const cost = inp.budgetMode === "economy" ? 450000 : inp.budgetMode === "medium" ? 1280000 : 2650000;
+        recs.push({
+          cat: "Ландшафт • Озеленение и автополив",
+          title: `Климатоадаптированные посадки и газон для г. ${inp.city.name}`,
+          why: `Подбор морозо- и засухоустойчивых видов под условия (${inp.city.minTemp}°C…+${inp.city.maxTemp}°C) и режим полива: ${inp.city.irrigationNeed.toLowerCase()}.`,
+          cost,
+          materials: `${inp.city.plants.slice(0, 3).join(", ")}; плодородный грунт, мульча из коры, капельный контур`,
+          qty: `~${greenArea} м² озеленения`,
+          install: "Подготовка почвенного слоя, посадка в оптимальные сезонные окна и настройка капельного полива.",
+          alt: "Сокращение площади рулонного газона в пользу хвойных кустарников и мульчирования."
+        });
+        budgetItems.push({ cat: "Озеленение и посадки", spec: recs[recs.length - 1].title, qty: `~${greenArea} м²`, cost, basis: "Ориентировочная оценка" });
+      }
+
+      if (inp.desired.includes("lighting")) {
+        const lightCount = inp.budgetMode === "economy" ? 4 : inp.budgetMode === "medium" ? 8 : 14;
+        const cost = inp.budgetMode === "economy" ? 220000 : inp.budgetMode === "medium" ? 560000 : 1150000;
+        recs.push({
+          cat: "Инженерия • Уличное освещение",
+          title: "Ландшафтные столбики вдоль дорожек и архитектурная подсветка фасада",
+          why: "Повышает безопасность передвижения в вечернее время и подчёркивает структуру двора.",
+          cost,
+          materials: "Уличные LED-светильники IP65 (тёплый свет 3000K), бронированный кабель ВБбШв, сумеречное реле",
+          qty: `~${lightCount} световых точек`,
+          install: "Прокладка кабеля в защитной гофре на глубине 0,7 м и подключение через УЗО.",
+          alt: "На первом этапе установить светильники только у входа и вдоль главной дорожки."
+        });
+        budgetItems.push({ cat: "Уличное освещение", spec: recs[recs.length - 1].title, qty: `${lightCount} шт.`, cost, basis: "Ориентировочная оценка" });
+      }
+
+      if (inp.desired.includes("fencing_gates")) {
+        const fenceLen = Math.round((inp.width + inp.length) * 0.45);
+        const cost = inp.budgetMode === "economy" ? 480000 : inp.budgetMode === "medium" ? 1150000 : 2100000;
+        recs.push({
+          cat: "Архитектура • Ограждение и ворота",
+          title: "Реечное ограждение периметра и въездная группа",
+          why: "Обеспечивает приватность, ветрозащиту и аккуратный уличный фронт участка.",
+          cost,
+          materials: "Опорные столбы, металлический штакетник / реечные секции, откатные или распашные ворота",
+          qty: `~${fenceLen} пог. м`,
+          install: "Бетонирование опорных столбов с учётом ветровой парусности и подземных коммуникаций.",
+          alt: "Локальная замена фасадной части забора с покраской существующих пролётов."
+        });
+        budgetItems.push({ cat: "Ограждение и ворота", spec: recs[recs.length - 1].title, qty: `~${fenceLen} пог. м`, cost, basis: "Ориентировочная оценка" });
+      }
+
+      lastRecommendations = recs;
+      lastBudgetItems = budgetItems;
+
+      renderRecommendations();
+      renderBudgetTable(inp, budgetItems);
+      drawCadPlan();
+      renderPhotoBeforeAfter();
+    }
+
+    function renderRecommendations() {
+      const container = document.getElementById("recommendationsList");
+      if (!container) return;
+      container.innerHTML = lastRecommendations.map(r => `
+        <div class="p-4 rounded-xl border border-[#d8dcd8] bg-[#fcfcfb]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[#e6efe9] text-[#1f4130]">${r.cat}</span>
+            <span class="text-sm font-extrabold text-[#1e2421]">Ориентир. ~${r.cost.toLocaleString("ru-RU")} ₸</span>
+          </div>
+          <h3 class="text-sm font-bold text-[#1e2421] mb-1">${r.title}</h3>
+          <p class="text-xs text-[#5c6661] mb-2.5">${r.why}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2.5 border-t border-dashed border-[#d8dcd8] text-xs">
+            <div><strong class="text-[#1e2421]">Материалы:</strong> ${r.materials}</div>
+            <div><strong class="text-[#1e2421]">Ориентир. объём:</strong> ${r.qty}</div>
+            <div><strong class="text-[#1e2421]">Монтаж и безопасность:</strong> ${r.install}</div>
+            <div><strong class="text-[#1e2421]">Альтернатива по бюджету:</strong> ${r.alt}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderBudgetTable(inp, items) {
+      const total = items.reduce((s, i) => s + i.cost, 0);
+      const diff = inp.budget - total;
+      document.getElementById("kpiEstTotal").textContent = `${total.toLocaleString("ru-RU")} ₸`;
+      const varEl = document.getElementById("kpiVariance");
+      varEl.textContent = `${diff >= 0 ? "+" : ""}${diff.toLocaleString("ru-RU")} ₸`;
+      varEl.style.color = diff >= 0 ? "#1f4130" : "#9e2a2b";
+
+      document.getElementById("budgetTableBody").innerHTML = items.map(i => `
+        <tr class="hover:bg-[#f5f5f3]">
+          <td class="p-2.5 font-bold">${i.cat}</td>
+          <td class="p-2.5">${i.spec}</td>
+          <td class="p-2.5">${i.qty}</td>
+          <td class="p-2.5 font-bold">${i.cost.toLocaleString("ru-RU")} ₸</td>
+          <td class="p-2.5 text-[#5c6661]">${i.basis}</td>
+        </tr>
+      `).join("");
+    }
+
+    // =========================================================================
+    // 5. PHOTO UPLOAD & BEFORE / AFTER SPLIT COMPARISON
+    // =========================================================================
+    let uploadedPhotoImg = null;
+    let photoSplit = 0.5;
+
+    function handlePhotoUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedPhotoImg = img;
+          document.getElementById("photoAnalysisReport").innerHTML =
+            `<strong>Анализ загруженного фото (${file.name}, ${img.naturalWidth}×${img.naturalHeight} px):</strong> ` +
+            `Геометрия и пропорции исходного снимка сохранены. Перетаскивайте шторку влево-вправо, чтобы сравнить исходное состояние и проектируемую концепцию благоустройства.`;
+          renderPhotoBeforeAfter();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderPhotoBeforeAfter() {
+      const box = document.getElementById("photoBaBox");
+      const cBefore = document.getElementById("photoBeforeCanvas");
+      const cAfter = document.getElementById("photoAfterCanvas");
+      if (!box || !cBefore || !cAfter) return;
+
+      const rect = box.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const W = Math.max(300, rect.width);
+      const H = Math.max(240, rect.height);
+      [cBefore, cAfter].forEach(c => { c.width = W * dpr; c.height = H * dpr; });
+
+      const inp = collectSiteInputs();
+      const focus = document.getElementById("photoFocusZone").value;
+
+      const drawScene = (ctx, isAfter) => {
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        if (uploadedPhotoImg) {
+          const scale = Math.max(W / uploadedPhotoImg.naturalWidth, H / uploadedPhotoImg.naturalHeight);
+          const dw = uploadedPhotoImg.naturalWidth * scale;
+          const dh = uploadedPhotoImg.naturalHeight * scale;
+          ctx.drawImage(uploadedPhotoImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        } else {
+          // Architectural reference perspective when no photo uploaded yet
+          ctx.fillStyle = isAfter ? "#dce6df" : "#d6d3cb";
+          ctx.fillRect(0, 0, W, H * 0.56);
+          ctx.fillStyle = isAfter ? "#7c9e79" : "#9c9588";
+          ctx.fillRect(0, H * 0.56, W, H * 0.44);
+
+          // Main building silhouette
+          ctx.fillStyle = isAfter ? "#f4f2ec" : "#bab5ab";
+          ctx.fillRect(W * 0.14, H * 0.24, W * 0.44, H * 0.34);
+          ctx.fillStyle = isAfter ? "#2c3531" : "#6e6a63";
+          ctx.fillRect(W * 0.12, H * 0.21, W * 0.48, H * 0.04);
+
+          if (isAfter) {
+            // Timber terrace deck + pergola + trees
+            ctx.fillStyle = "#b57c4a";
+            ctx.fillRect(W * 0.18, H * 0.58, W * 0.42, H * 0.20);
+            ctx.fillStyle = "#2f5d46";
+            ctx.beginPath(); ctx.arc(W * 0.76, H * 0.44, 44, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#5c3d24";
+            ctx.fillRect(W * 0.75, H * 0.44, 8, H * 0.16);
+          }
+        }
+
+        if (isAfter) {
+          // Structured architectural & planting concept overlay preserving underlying photo geometry
+          ctx.fillStyle = "rgba(31, 65, 48, 0.20)";
+          ctx.fillRect(W * 0.10, H * 0.60, W * 0.80, H * 0.28);
+
+          ctx.strokeStyle = "#1f4130";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(W * 0.10, H * 0.60, W * 0.80, H * 0.28);
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+          ctx.fillRect(W * 0.52, 46, W * 0.44, 76);
+          ctx.strokeStyle = "#2f5d46";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(W * 0.52, 46, W * 0.44, 76);
+
+          ctx.fillStyle = "#1e2421";
+          ctx.font = "700 11.5px Inter, sans-serif";
+          ctx.fillText(`Концепция (${focus}): стиль ${inp.archStyle}`, W * 0.54, 65);
+          ctx.font = "500 11px Inter, sans-serif";
+          ctx.fillText(`Флора: ${inp.city.plants[0]}, ${inp.city.plants[1]}`, W * 0.54, 84);
+          ctx.fillText(`Бюджет: ${inp.budget.toLocaleString("ru-RU")} ₸ (${inp.budgetMode})`, W * 0.54, 103);
+        }
+
+        ctx.restore();
+      };
+
+      drawScene(cBefore.getContext("2d"), false);
+      drawScene(cAfter.getContext("2d"), true);
+      applyPhotoSplit();
+    }
+
+    function applyPhotoSplit() {
+      const pct = (photoSplit * 100).toFixed(1) + "%";
+      document.getElementById("photoBaLine").style.left = pct;
+      document.getElementById("photoBaKnob").style.left = pct;
+      document.getElementById("photoBeforeCanvas").style.clipPath = `inset(0 ${(100 - photoSplit * 100).toFixed(1)}% 0 0)`;
+    }
+
+    function setupPhotoSlider() {
+      const box = document.getElementById("photoBaBox");
+      let dragging = false;
+      const setFromX = cx => {
+        const r = box.getBoundingClientRect();
+        photoSplit = Math.max(0.05, Math.min(0.95, (cx - r.left) / r.width));
+        applyPhotoSplit();
+      };
+      box.addEventListener("mousedown", e => { dragging = true; setFromX(e.clientX); });
+      window.addEventListener("mousemove", e => { if (dragging) setFromX(e.clientX); });
+      window.addEventListener("mouseup", () => { dragging = false; });
+      box.addEventListener("touchstart", e => { dragging = true; setFromX(e.touches[0].clientX); }, { passive: true });
+      box.addEventListener("touchmove", e => { if (dragging) setFromX(e.touches[0].clientX); }, { passive: true });
+      box.addEventListener("touchend", () => { dragging = false; });
+    }
+
+    // =========================================================================
+    // 6. CONTEXT-AWARE CONVERSATIONAL AI ARCHITECT (WITH REAL PLAN UPDATES + GEMINI)
+    // =========================================================================
+    let conversationHistory = [];
+
+    function appendChatBubble(text, role) {
+      const log = document.getElementById("chatLog");
+      const div = document.createElement("div");
+      div.className = role === "user"
+        ? "max-w-[85%] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-[#2f5d46] text-white self-end shadow-xs"
+        : "max-w-[85%] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-white border border-[#d8dcd8] text-[#1e2421] self-start shadow-xs";
+      div.innerHTML = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function sendArchitectPrompt(presetText) {
+      const input = document.getElementById("chatInput");
+      const text = (presetText || input.value || "").trim();
+      if (!text) return;
+      if (!presetText) input.value = "";
+
+      appendChatBubble(text, "user");
+      conversationHistory.push({ role: "user", text, ts: Date.now() });
+
+      const inp = collectSiteInputs();
+      const q = text.toLowerCase();
+      let reply = "";
+
+      // Actionable architectural & plan commands
+      if (q.includes("меньше деревьев") || q.includes("fewer trees") || q.includes("открытого пространства") || q.includes("more open")) {
+        document.getElementById("landStyle").value = "low_maintenance";
+        planObjects = planObjects.filter(o => o.type !== "tree_canopy");
+        planObjects.push({
+          id: `E-${String(planObjects.length + 1).padStart(2, "0")}`,
+          type: "recreation",
+          label: "Открытая зона отдыха",
+          existing: false,
+          x: 0.56, y: 0.56, w: 0.28, h: 0.22,
+          role: "Расширенная открытая площадка"
+        });
+        runFullAnalysis(false);
+        reply = `Я обновил планировку вашего участка: сократил количество древесных групп, добавил <strong>Открытую зону отдыха</strong> на 2D CAD-генплане и переключил озеленение на компактные акцентные посадки (${inp.city.plants.slice(0, 2).join(", ")}).`;
+      } else if (q.includes("беседк") || q.includes("gazebo")) {
+        const chip = document.querySelector('#desiredChips .chip[data-val="gazebo_canopy"]');
+        if (chip && !chip.classList.contains("active")) {
+          chip.classList.add("active", "bg-[#2f5d46]", "text-white", "border-[#2f5d46]");
+          chip.classList.remove("bg-[#ecece8]", "text-[#1e2421]", "border-[#d8dcd8]");
+        }
+        const existingPergola = planObjects.find(o => o.type === "pergola");
+        if (existingPergola) {
+          existingPergola.label = "Закрытая беседка";
+          existingPergola.role = "Закрытая всепогодная беседка";
+        } else {
+          planObjects.push({
+            id: `E-${String(planObjects.length + 1).padStart(2, "0")}`,
+            type: "pergola",
+            label: "Закрытая беседка",
+            existing: false,
+            x: 0.68, y: 0.66, w: 0.22, h: 0.20,
+            role: "Закрытая всепогодная беседка"
+          });
+        }
+        runFullAnalysis(false);
+        reply = `Да, замена открытой перголы на <strong>закрытую беседку</strong> обеспечит лучшую защиту от ветра и осадков в г. ${inp.city.name}, однако потребует большей площади и увеличения сметы на остекление и утепление. Я обновил элемент на 2D CAD-генплане и пересчитал смету.`;
+      } else if (q.includes("млн") || q.includes("4,000,000") || q.includes("бюджет") || q.includes("budget")) {
+        const m = q.match(/(\d+(?:[.,]\d+)?)\s*(?:m|млн)/i);
+        const target = m ? Math.round(parseFloat(m[1].replace(",", ".")) * 1000000) : 4000000;
+        document.getElementById("budgetAmount").value = target;
+        document.getElementById("budgetMode").value = "custom";
+        runFullAnalysis(false);
+        const totalEst = lastBudgetItems.reduce((s, i) => s + i.cost, 0);
+        reply = `Целевой бюджет обновлён до <strong>${target.toLocaleString("ru-RU")} ₸</strong>. Текущая оценка по выбранным работам составляет <strong>${totalEst.toLocaleString("ru-RU")} ₸</strong> (${lastBudgetItems.length} разделов). Материалы и спецификации автоматически адаптированы под новый уровень финансирования.`;
+      } else {
+        // Call Gemini API with project context for nuanced architectural consultation
+        reply = await askGeminiArchitect(text, inp);
+      }
+
+      conversationHistory.push({ role: "ai", text: reply, ts: Date.now() });
+      appendChatBubble(reply, "ai");
+    }
+
+    async function askGeminiArchitect(userQuery, inp) {
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const contextSummary = `Объект: ${inp.propType}, город: ${inp.city.name} (${inp.city.zone}), размеры: ${inp.width}x${inp.length}м (${inp.area} м²), бюджет: ${inp.budget} KZT (${inp.budgetMode}), стиль архитектуры: ${inp.archStyle}, стиль ландшафта: ${inp.landStyle}, сохранить: ${inp.keepText}.`;
+      const recentTurns = conversationHistory.slice(-4).map(m => `${m.role === 'user' ? 'Пользователь' : 'Архитектор'}: ${m.text}`).join("\n");
+
+      const payload = {
+        contents: [{
+          parts: [{
+            text: `Контекст проекта:\n${contextSummary}\n\nНедавний диалог:\n${recentTurns}\n\nТекущий вопрос пользователя: ${userQuery}`
+          }]
+        }],
+        systemInstruction: {
+          parts: [{
+            text: "Ты главный архитектор и ландшафтный инженер платформы AulaScan AI 2.0 в Казахстане. Отвечай профессионально, конкретно, с учётом климата, конструктивной безопасности (не предлагать снос несущих стен) и бюджета пользователя. Отвечай на языке вопроса пользователя (русский, казахский или английский), лаконично (3-5 предложений)."
+          }]
+        }
+      };
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (response.ok) {
+            const data = await response.json();
+            const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (txt) return txt.replace(/\n/g, "<br>");
+          }
+        } catch {}
+        await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt)));
+      }
+
+      // Deterministic context-aware fallback if network/API is unavailable
+      return `Для вашего объекта (<strong>${inp.area} м²</strong>, г. <strong>${inp.city.name}</strong>, бюджет <strong>${inp.budget.toLocaleString("ru-RU")} ₸</strong>) рекомендую сосредоточиться на ${lastRecommendations.length} ключевых узлах в разделе «Архитектура и сад» с применением климатоустойчивых видов (${inp.city.plants.slice(0, 2).join(", ")}). Уточните, какой именно узел — гараж, террасу, мощение или посадку — вы хотите скорректировать.`;
+    }
+
+    // =========================================================================
+    // 7. SAVED PROJECTS & MULTI-SECTION PDF REPORT EXPORT
+    // =========================================================================
+    function loadProjects() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.PROJECTS) || "[]"); }
+      catch { return []; }
+    }
+
+    function saveCurrentProjectToHistory() {
+      const sess = getSession();
+      if (sess && !sess.verified) {
+        alert("Подтвердите Email для сохранения проектов в аккаунт.");
+        openAuthModal();
+        return;
+      }
+      const inp = collectSiteInputs();
+      const proj = {
+        id: "PRJ-" + Date.now().toString(36).toUpperCase(),
+        owner: sess ? sess.email : "Гость",
+        savedAt: new Date().toLocaleString("ru-RU"),
+        title: `${inp.city.name} • ${inp.area} м² • ${inp.budget.toLocaleString("ru-RU")} ₸`,
+        inputs: inp,
+        planObjects: JSON.parse(JSON.stringify(planObjects)),
+        recommendations: JSON.parse(JSON.stringify(lastRecommendations)),
+        budgetItems: JSON.parse(JSON.stringify(lastBudgetItems)),
+        conversation: JSON.parse(JSON.stringify(conversationHistory))
+      };
+      const list = loadProjects();
+      list.unshift(proj);
+      localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(list));
+      renderProjectsList();
+      switchTab("projects");
+    }
+
+    function loadProjectById(id) {
+      const proj = loadProjects().find(p => p.id === id);
+      if (!proj) return;
+      const i = proj.inputs;
+      document.getElementById("propType").value = i.propType;
+      document.getElementById("cityRegion").value = i.cityKey;
+      document.getElementById("plotWidth").value = i.width;
+      document.getElementById("plotLength").value = i.length;
+      document.getElementById("plotShape").value = i.shape;
+      document.getElementById("budgetAmount").value = i.budget;
+      document.getElementById("budgetMode").value = i.budgetMode;
+      document.getElementById("siteCondition").value = i.condition;
+      document.getElementById("archStyle").value = i.archStyle;
+      document.getElementById("landStyle").value = i.landStyle;
+      document.getElementById("keepElements").value = i.keepText || "";
+      document.getElementById("reconstructElements").value = i.reconstructText || "";
+
+      planObjects = JSON.parse(JSON.stringify(proj.planObjects || []));
+      selectedPlanId = planObjects[0] ? planObjects[0].id : null;
+      conversationHistory = JSON.parse(JSON.stringify(proj.conversation || []));
+
+      document.getElementById("chatLog").innerHTML = "";
+      conversationHistory.forEach(m => appendChatBubble(m.text, m.role));
+
+      runFullAnalysis(false);
+      switchTab("plan");
+    }
+
+    function deleteProjectById(id) {
+      const next = loadProjects().filter(p => p.id !== id);
+      localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(next));
+      renderProjectsList();
+    }
+
+    function renderProjectsList() {
+      const container = document.getElementById("projectsList");
+      if (!container) return;
+      const list = loadProjects();
+      if (!list.length) {
+        container.innerHTML = `<p class="text-xs text-[#5c6661]">Пока нет сохранённых проектов. Настройте параметры участка и нажмите «Сохранить проект».</p>`;
+        return;
+      }
+      container.innerHTML = list.map(p => `
+        <div class="p-4 rounded-xl border border-[#d8dcd8] bg-[#fcfcfb] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-bold text-[#1e2421]">${p.title} <span class="text-xs font-normal text-[#5c6661]">(${p.id})</span></div>
+            <div class="text-xs text-[#5c6661]">Сохранено: ${p.savedAt} • Автор: ${p.owner}</div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="loadProjectById('${p.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2f5d46] text-white hover:bg-[#1f4130]">Открыть</button>
+            <button onclick="deleteProjectById('${p.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#e4b9ba] text-[#9e2a2b] hover:bg-[#fdf2f2]">Удалить</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function exportProjectPDF() {
+      const inp = collectSiteInputs();
+      drawCadPlan();
+      renderPhotoBeforeAfter();
+      const cadImg = document.getElementById("cadCanvas").toDataURL("image/png");
+      const baImg = document.getElementById("photoAfterCanvas").toDataURL("image/png");
+
+      const stage = document.getElementById("pdfStage");
+      stage.innerHTML = `
+        <div style="border-bottom:2px solid #2f5d46; padding-bottom:12px; margin-bottom:16px;">
+          <h1 style="margin:0; font-size:22px; color:#1e2421;">AulaScan AI 2.0 — Архитектурно-ландшафтный проект</h1>
+          <p style="margin:4px 0 0; font-size:12px; color:#5c6661;">
+            Город: ${inp.city.name} | Площадь: ~${inp.area} м² (${inp.width}×${inp.length} м) | Целевой бюджет: ${inp.budget.toLocaleString("ru-RU")} ₸
+          </p>
+        </div>
+        <h3 style="margin:0 0 6px; font-size:14px;">1. Ортогональный 2D CAD Генплан</h3>
+        <img src="${cadImg}" style="width:100%; border:1px solid #d8dcd8; border-radius:6px; margin-bottom:14px;" />
+        <h3 style="margin:0 0 6px; font-size:14px;">2. Визуальная концепция реновации</h3>
+        <img src="${baImg}" style="width:100%; border:1px solid #d8dcd8; border-radius:6px; margin-bottom:14px;" />
+        <h3 style="margin:0 0 6px; font-size:14px;">3. Ориентировочная смета материалов и работ</h3>
+        <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+          <thead>
+            <tr style="background:#ecece8;">
+              <th style="padding:7px; text-align:left; border-bottom:1px solid #ccc;">Раздел</th>
+              <th style="padding:7px; text-align:left; border-bottom:1px solid #ccc;">Спецификация</th>
+              <th style="padding:7px; text-align:right; border-bottom:1px solid #ccc;">Оценка (₸)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lastBudgetItems.map(i => `
+              <tr>
+                <td style="padding:6px; border-bottom:1px solid #e5e5e5;"><strong>${i.cat}</strong></td>
+                <td style="padding:6px; border-bottom:1px solid #e5e5e5;">${i.spec} (${i.qty})</td>
+                <td style="padding:6px; border-bottom:1px solid #e5e5e5; text-align:right;">${i.cost.toLocaleString("ru-RU")} ₸</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+
+      try {
+        const canvas = await html2canvas(stage, { scale: 2, useCORS: true });
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF("p", "mm", "a4");
+        const w = pdf.internal.pageSize.getWidth();
+        const h = (canvas.height * w) / canvas.width;
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, w, h);
+        pdf.save("AulaScanAI_2_0_Project.pdf");
+      } catch {
+        alert("Не удалось сформировать PDF в текущем окне браузера.");
+      }
+    }
+
+    // =========================================================================
+    // 8. MULTILINGUAL SUPPORT (KZ / RU / EN) & TAB NAVIGATION
+    // =========================================================================
+    let currentLang = "ru";
+    const STRINGS = {
+      ru: {
+        brandTag: "Анализ дворов, архитектура, 2D CAD-генплан и расчёт бюджета",
+        guestLabel: "Гостевой режим",
+        authBtn: "Вход / Регистрация",
+        saveProjBtn: "Сохранить проект",
+        pdfBtn: "Экспорт PDF",
+        tabAnalysis: "1. Анализ участка",
+        tabPlan: "2. 2D CAD Генплан",
+        tabImprovements: "3. Архитектура и сад",
+        tabPhoto: "4. Фото и До/После",
+        tabBudget: "5. Смета и материалы",
+        tabArchitect: "6. ИИ-Архитектор",
+        tabProjects: "7. Проекты"
+      },
+      kz: {
+        brandTag: "Ауланы талдау, сәулет, 2D CAD бас жоспары және бюджет",
+        guestLabel: "Қонақ режимі",
+        authBtn: "Кіру / Тіркелу",
+        saveProjBtn: "Жобаны сақтау",
+        pdfBtn: "PDF экспорт",
+        tabAnalysis: "1. Учаскені талдау",
+        tabPlan: "2. 2D CAD Бас жоспар",
+        tabImprovements: "3. Сәулет және бақ",
+        tabPhoto: "4. Фото және Дейін/Кейін",
+        tabBudget: "5. Смета және материалдар",
+        tabArchitect: "6. ЖИ-Сәулетші",
+        tabProjects: "7. Сақталған жобалар"
+      },
+      en: {
+        brandTag: "Courtyard Analysis, Architecture, 2D CAD Master Plan & Budget Studio",
+        guestLabel: "Guest Mode",
+        authBtn: "Sign In / Register",
+        saveProjBtn: "Save Project",
+        pdfBtn: "Export PDF",
+        tabAnalysis: "1. Courtyard Analysis",
+        tabPlan: "2. 2D CAD Master Plan",
+        tabImprovements: "3. Architecture & Garden",
+        tabPhoto: "4. Photo & Before/After",
+        tabBudget: "5. Budget & Materials",
+        tabArchitect: "6. AI Architect",
+        tabProjects: "7. Saved Projects"
+      }
+    };
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.querySelectorAll(".lang-btn").forEach(b => {
+        const active = b.dataset.lang === lang;
+        b.classList.toggle("bg-white", active);
+        b.classList.toggle("text-[#1e2421]", active);
+        b.classList.toggle("shadow-sm", active);
+        b.classList.toggle("text-[#5c6661]", !active);
+      });
+      const dict = STRINGS[lang] || STRINGS.ru;
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.dataset.i18n;
+        if (dict[k]) el.textContent = dict[k];
+      });
+      renderAuthHeader();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".nav-tab").forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.classList.toggle("bg-[#2f5d46]", active);
+        b.classList.toggle("text-white", active);
+        b.classList.toggle("text-[#5c6661]", !active);
+      });
+      document.querySelectorAll(".bnav-btn").forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.classList.toggle("bg-[#e6efe9]", active);
+        b.classList.toggle("text-[#1f4130]", active);
+        b.classList.toggle("text-[#5c6661]", !active);
+      });
+      document.querySelectorAll(".panel").forEach(p => {
+        const active = p.id === "tab-" + tabId;
+        p.classList.toggle("hidden", !active);
+        p.classList.toggle("block", active);
+      });
+      if (tabId === "plan") setTimeout(drawCadPlan, 30);
+      if (tabId === "photo") setTimeout(renderPhotoBeforeAfter, 30);
+    }
+
+    window.addEventListener("resize", () => {
+      drawCadPlan();
+      renderPhotoBeforeAfter();
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAuthHeader();
+      setupCadInteractions();
+      setupPhotoSlider();
+      runFullAnalysis(true);
+      renderProjectsList();
+      appendChatBubble("Добро пожаловать в <strong>AulaScan AI 2.0</strong>. Я учитываю параметры вашего участка, климат выбранного города и бюджет. Попросите изменить плотность деревьев, заменить перголу на закрытую беседку или пересчитать смету.", "ai");
+    });
+  </script>
+</body>
+</html>
